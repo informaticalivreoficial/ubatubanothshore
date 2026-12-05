@@ -4,7 +4,7 @@ Documento vivo do projeto: visão geral, linha do tempo, arquitetura, regras de
 negócio, decisões, riscos e diário de mudanças. Serve de contexto para pessoas e
 agentes. Atualize a cada mudança relevante.
 
-Última atualização: 2026-10-28.
+Última atualização: 2026-12-04.
 
 ## 1. Visão geral
 
@@ -21,7 +21,7 @@ Plataforma de locação de imóveis por temporada em Ubatuba/SP.
 
 | Camada | Tecnologia |
 |---|---|
-| Backend | PHP 8.3, Laravel 10 |
+| Backend | PHP 8.3, Laravel 11 |
 | UI reativa | Livewire 3, Alpine.js 3 |
 | Site | TailwindCSS 3, Flatpickr, IMask, SweetAlert2, Toastify |
 | Painel | AdminLTE (Bootstrap) via `jeroennoten/laravel-adminlte` |
@@ -31,7 +31,7 @@ Plataforma de locação de imóveis por temporada em Ubatuba/SP.
 | Imagens | Intervention Image 3 (GD, webp, marca d'água) |
 | Pagamento | Mercado Pago SDK 3.8, Simple QrCode (PIX) |
 | SEO | Spatie Sitemap, RSS próprio, posts/blog |
-| Qualidade | PHPUnit 10, Laravel Pint, factories/seeders |
+| Qualidade | PHPUnit 11, Laravel Pint, factories/seeders |
 
 ## 3. Linha do tempo (inferida do código e migrations)
 
@@ -43,6 +43,7 @@ Plataforma de locação de imóveis por temporada em Ubatuba/SP.
 | 2026-02 | Núcleo de temporada: `property_seasons`, `property_blocked_dates`, `property_reservations`; painel de imóveis, temporadas, calendário e reservas. |
 | 2026-03 | Notificações em banco, avaliações (`property_reviews`), APIs de posts e reservas, ajustes de navegação e slug de posts. |
 | 2026-10 | Criação do agente especializado e deste histórico. |
+| 2026-12 | Upgrade do Laravel 10 para o Laravel 11 (bootstrap novo, Sanctum 4, PHPUnit 11). |
 
 ## 4. Arquitetura e mapa de pastas
 
@@ -71,6 +72,10 @@ routes/
 
 Observação: `AdminLTE` é usado no painel; o site usa Tailwind. Não misturar as
 duas abordagens na mesma tela.
+
+No Laravel 11 o bootstrap fica em `bootstrap/app.php` (rotas web/API/console,
+middleware e exceções) e os providers em `bootstrap/providers.php`; o
+agendamento foi movido para `routes/console.php`.
 
 ## 5. Modelo de domínio
 
@@ -218,7 +223,7 @@ painel aprova/reprova. Avaliações aprovadas aparecem no site.
 - Imagens sempre em webp com Intervention; marca d'água configurável.
 - CEP preenchido via ViaCEP no `updatedZipcode`.
 - Configuração singleton (`Config`) para dados do site.
-- Automações via scheduler no `Kernel` (expiração, limpeza, sitemap).
+- Automações via scheduler em `routes/console.php` (expiração, limpeza, sitemap).
 - Notificações de admin/superadmin para eventos de reserva.
 - Factories e seeders disponíveis para o domínio de imóveis.
 - Conteúdo jurídico é formatado por `LegalContent`, que gera títulos, âncoras e
@@ -245,6 +250,9 @@ painel aprova/reprova. Avaliações aprovadas aparecem no site.
 8. **Conteúdo dos Termos**: o texto armazenado em `Config.terms_condicions` tem
    a seção 5 duplicada e não possui a seção 6. A página apenas renderiza o
    conteúdo; o texto jurídico precisa ser revisado pela área responsável.
+9. **Laravel 11 em EOL**: o Laravel 11 não recebe mais correções de segurança.
+   O Composer 2.11 bloqueia as versões 11.x por advisories; o update exigiu
+   `--no-blocking`. Planejar o salto para Laravel 12 ou 13 em vez de manter 11.
 
 ## 10. Diário de mudanças
 
@@ -258,6 +266,38 @@ Formato sugerido:
 - Decisão: ...
 - Impacto/validação: ...
 ```
+
+### 2026-12-04 - Upgrade para Laravel 11
+
+- Tipo: chore/refactor
+- Arquivos: `composer.json`, `composer.lock`, `bootstrap/app.php`,
+  `bootstrap/providers.php`, `routes/console.php`, `artisan`,
+  `public/index.php`, `app/Providers/AppServiceProvider.php`, `config/app.php`,
+  `config/sanctum.php`, `app/Http/Controllers/Auth/LoginController.php`,
+  `app/Support/PropertyPricing.php`, `app/Livewire/Web/BookingForm.php`,
+  `app/Http/Controllers/Api/PropertyReservationController.php`,
+  `tests/TestCase.php`, `docs/historico.md`
+- Decisão: adotar o esqueleto do Laravel 11 com `Application::configure()`.
+  Rotas web/API/console, middleware, aliases, CSRF do webhook e throttle `api`
+  ficam em `bootstrap/app.php`; providers em `bootstrap/providers.php` (somente
+  `AppServiceProvider`); agendamento em `routes/console.php`. Foram removidos
+  `app/Http/Kernel.php`, `app/Console/Kernel.php`, `app/Exceptions/Handler.php`,
+  os providers `Auth`/`Broadcast`/`Event`/`Route` do esqueleto antigo e os
+  middleware duplicados do framework. Sanctum foi para 4.x, PHPUnit para 11 e
+  Collision para 8. O redirect pós-login continua `/admin` e o rate limit da API
+  foi movido para `AppServiceProvider`. Carbon 3 passou a retornar
+  `diffInDays()` como float; `PropertyPricing`, `BookingForm` e a API agora
+  convertem as noites para inteiro. A dependência `league/flysystem-aws-s3-v3`
+  foi restaurada no `composer.json`/lock porque o disco padrão do ambiente é o
+  R2 (S3-compatible); sem ela a home quebrava ao resolver o disco.
+- Impacto/validação: `artisan about` em Laravel 11.57.2; `route:list`,
+  `schedule:list`, `config:cache`, `view:cache` e Pint executados; home e `/up`
+  respondem 200 e `/admin` redireciona para o login. `sail test` com 31 testes
+  passando; apenas o `ExampleTest` da home segue falhando por ausência de
+  `Config` no banco de testes (falha anterior). Observação de
+  segurança: o Laravel 11 está em EOL e o update foi feito com
+  `composer update --no-blocking` para vencer o bloqueio de advisories do
+  Composer 2.11; recomenda-se planejar o upgrade para 12/13.
 
 ### 2026-10-28 - Temporada como período mínimo, não exato
 

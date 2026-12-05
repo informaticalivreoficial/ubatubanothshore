@@ -53,7 +53,7 @@ class PropertyPricing
         $checkOut = Carbon::parse($checkOut);
         $guests = max(1, $guests);
 
-        $nights = $checkIn->diffInDays($checkOut);
+        $nights = (int) $checkIn->diffInDays($checkOut);
 
         if ($nights <= 0) {
             return [];

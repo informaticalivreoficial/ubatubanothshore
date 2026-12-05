@@ -65,7 +65,7 @@ class PropertyReservationController extends Controller
         $checkIn = Carbon::parse($request->check_in);
         $checkOut = Carbon::parse($request->check_out);
 
-        $nights = $checkIn->diffInDays($checkOut);
+        $nights = (int) $checkIn->diffInDays($checkOut);
 
         // valida mínimo de noites
         if ($nights < $property->min_nights) {

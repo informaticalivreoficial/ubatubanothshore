@@ -153,7 +153,7 @@ class BookingForm extends Component
             return;
         }
 
-        $this->nights = $checkIn->diffInDays($checkOut);
+        $this->nights = (int) $checkIn->diffInDays($checkOut);
 
         if ($this->nights < $this->property->min_nights) {
             $this->dateError = "Esta propriedade exige mínimo de {$this->property->min_nights} noite(s).";
