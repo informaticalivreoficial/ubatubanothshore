@@ -4,7 +4,7 @@ Documento vivo do projeto: visão geral, linha do tempo, arquitetura, regras de
 negócio, decisões, riscos e diário de mudanças. Serve de contexto para pessoas e
 agentes. Atualize a cada mudança relevante.
 
-Última atualização: 2026-12-04.
+Última atualização: 2026-12-05.
 
 ## 1. Visão geral
 
@@ -268,6 +268,27 @@ Formato sugerido:
 - Decisão: ...
 - Impacto/validação: ...
 ```
+
+### 2026-12-05 - Deploy no Coolify e correção do 500/526
+
+- Tipo: chore/fix
+- Arquivos: `docs/historico.md` (infra: aplicação `xdoimiwywq9tnk47drthqnvq`
+  no Coolify, repo `informaticalivreoficial/ubatubanothshore`, domínio
+  `ubatubanorthshore.com.br`)
+- Decisão: o app foi publicado no Coolify (Railpack) com MySQL gerenciado e
+  variáveis de ambiente próprias. O 500 da home vinha de `FILESYSTEM_DISK=s2`
+  (typo) na configuração do Coolify: `Config::getmetaimg()` chamava
+  `Storage::disk('s2')` e lançava `Disk [s2] does not have a configured
+  driver`. O valor foi corrigido para `r2` e o deploy refeito. O 526 da
+  Cloudflare ocorria porque o SSL/TLS estava em **Full (strict)** e a origem
+  entregava o certificado padrão do Traefik — o desafio HTTP-01 do Let's
+  Encrypt é bloqueado pelo proxy. Correção imediata: SSL/TLS em **Full** (sem
+  strict).
+- Impacto/validação: origem responde 200 em `/` e `/up`, 302 em `/admin`, com
+  home renderizando as imagens do R2 e log do Laravel sem erros novos.
+  Pendência de segurança: emitir certificado Let's Encrypt na origem (registros
+  em DNS-only temporariamente ou Origin Certificate da Cloudflare) e voltar o
+  SSL/TLS para **Full (strict)**.
 
 ### 2026-12-04 - Migração de imagens para o R2
 
