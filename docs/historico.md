@@ -290,9 +290,11 @@ Formato sugerido:
 - Impacto/validação: `ContactFormMailTest` (2 testes, 3 asserções) garante o
   destinatário e o honeypot; suíte com 33 testes passando (apenas o
   `ExampleTest` da home segue falhando por `Config` nulo no banco de testes).
-  Observação: o campo `config.email` da produção estava com o domínio
-  `ubatubanothshore.com.br` (sem o "r"), que não existe; o valor foi corrigido
-  para `fale@ubatubanorthshore.com.br`.
+  Envio verificado via Mailtrap com status `delivered` em localhost e em
+  produção, com remetente `suporte@informaticalivre.com.br` e destinatário
+  `fale@ubatubanorthshore.com.br`. Observação: o campo `config.email` da
+  produção estava com o domínio `ubatubanothshore.com.br` (sem o "r"), que não
+  existe; o valor foi corrigido para `fale@ubatubanorthshore.com.br`.
 
 ### 2026-12-05 - Deploy no Coolify e correção do 500/526
 
