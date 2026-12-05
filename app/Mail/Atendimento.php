@@ -3,9 +3,9 @@
 namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -30,13 +30,13 @@ class Atendimento extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: '✅ Contato via site',  
-            from: new Address(env('MAIL_FROM_ADDRESS'), env('APP_NAME')), // Remetente
-            to: [new Address(env('MAIL_FROM_ADDRESS'), env('APP_NAME'))], // Destinatário                
+            subject: '✅ Contato via site',
+            from: new Address(config('mail.from.address'), config('mail.from.name')), // Remetente
+            to: [new Address(config('mail.contact.address'), config('mail.contact.name'))], // Destinatário
             replyTo: [
                 new Address($this->data['email'], $this->data['nome']),
             ],
-            //bcc: env('MAIL_FROM_ADDRESS'), // Cópia oculta (opcional)
+            // bcc: config('mail.contact.address'), // Cópia oculta (opcional)
         );
     }
 
@@ -47,10 +47,10 @@ class Atendimento extends Mailable
     {
         return new Content(
             markdown: 'emails.atendimento',
-            with:[
+            with: [
                 'nome' => $this->data['nome'],
                 'email' => $this->data['email'],
-                'mensagem' => $this->data['mensagem']
+                'mensagem' => $this->data['mensagem'],
             ]
         );
     }
@@ -58,7 +58,7 @@ class Atendimento extends Mailable
     /**
      * Get the attachments for the message.
      *
-     * @return array<int, \Illuminate\Mail\Mailables\Attachment>
+     * @return array<int, Attachment>
      */
     public function attachments(): array
     {

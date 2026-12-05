@@ -4,7 +4,6 @@ namespace App\Notifications;
 
 use App\Models\PropertyReservation;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -27,20 +26,21 @@ class ReservationConfirmedNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
+            ->cc(config('mail.contact.address'), config('mail.contact.name'))
             ->markdown('emails.notifications.reservation_confirmed', [
-                'reservation' => $this->reservation
+                'reservation' => $this->reservation,
             ]);
     }
 
     public function toArray(object $notifiable): array
     {
         return [
-            'message'        => 'Reserva confirmada',
-            'url'            => url('/admin/reservas/' . $this->reservation->id . '/editar'),
+            'message' => 'Reserva confirmada',
+            'url' => url('/admin/reservas/'.$this->reservation->id.'/editar'),
             'reservation_id' => $this->reservation->id,
-            'guest_name'     => $this->reservation->guest_name,
-            'check_in'       => $this->reservation->check_in,
-            'check_out'      => $this->reservation->check_out,
+            'guest_name' => $this->reservation->guest_name,
+            'check_in' => $this->reservation->check_in,
+            'check_out' => $this->reservation->check_out,
         ];
     }
 }

@@ -5,8 +5,9 @@ namespace App\Mail;
 use App\Models\Property;
 use App\Models\PropertyReservation;
 use Illuminate\Bus\Queueable;
-use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -16,6 +17,7 @@ class ReservationFormLinkMail extends Mailable
     use Queueable, SerializesModels;
 
     private $reservation;
+
     private $property;
 
     /**
@@ -33,13 +35,13 @@ class ReservationFormLinkMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: '✅ Finalizar Reserva',  
-            from: new Address(env('MAIL_FROM_ADDRESS'), env('APP_NAME')), // Remetente
-            to: [new Address($this->reservation['guest_email'], $this->reservation['guest_name'])], // Destinatário                
+            subject: '✅ Finalizar Reserva',
+            from: new Address(config('mail.from.address'), config('mail.from.name')), // Remetente
+            to: [new Address($this->reservation['guest_email'], $this->reservation['guest_name'])], // Destinatário
             replyTo: [
-                new Address(env('MAIL_FROM_ADDRESS'), env('APP_NAME')),
+                new Address(config('mail.contact.address'), config('mail.contact.name')),
             ],
-            //bcc: env('MAIL_FROM_ADDRESS'), // Cópia oculta (opcional)
+            // bcc: config('mail.contact.address'), // Cópia oculta (opcional)
         );
     }
 
@@ -50,9 +52,9 @@ class ReservationFormLinkMail extends Mailable
     {
         return new Content(
             markdown: 'emails.link-form-reserva',
-            with:[
+            with: [
                 'reservation' => $this->reservation,
-                'property' => $this->property
+                'property' => $this->property,
             ]
         );
     }
@@ -60,7 +62,7 @@ class ReservationFormLinkMail extends Mailable
     /**
      * Get the attachments for the message.
      *
-     * @return array<int, \Illuminate\Mail\Mailables\Attachment>
+     * @return array<int, Attachment>
      */
     public function attachments(): array
     {

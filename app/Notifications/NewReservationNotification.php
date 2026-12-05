@@ -4,7 +4,6 @@ namespace App\Notifications;
 
 use App\Models\PropertyReservation;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -35,9 +34,10 @@ class NewReservationNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-                ->markdown('emails.notifications.new_reservation', [
-                    'reservation' => $this->reservation
-                ]);
+            ->cc(config('mail.contact.address'), config('mail.contact.name'))
+            ->markdown('emails.notifications.new_reservation', [
+                'reservation' => $this->reservation,
+            ]);
     }
 
     public function toDatabase($notifiable)
@@ -46,9 +46,9 @@ class NewReservationNotification extends Notification
             'type' => 'ReservationCreated',
             'title' => 'Nova reserva recebida',
             'message' => "Você tem uma nova reserva de {$this->reservation->guest_name}",
-            'description' => "A reserva está aguardando confirmação.",
+            'description' => 'A reserva está aguardando confirmação.',
             'color' => 'info',
-            'url' => route('reservations.edit', $this->reservation)
+            'url' => route('reservations.edit', $this->reservation),
         ];
     }
 }

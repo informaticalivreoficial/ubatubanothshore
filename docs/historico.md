@@ -269,6 +269,31 @@ Formato sugerido:
 - Impacto/validação: ...
 ```
 
+### 2026-12-05 - Destinatário dos e-mails dos formulários e mailer Mailtrap
+
+- Tipo: feature/fix
+- Arquivos: `config/mail.php`, `app/Mail/Atendimento.php`,
+  `app/Mail/SupportRequestMail.php`, `app/Mail/ReservationFormLinkMail.php`,
+  `app/Notifications/NewReservationNotification.php`,
+  `app/Notifications/ReservationConfirmedNotification.php`,
+  `tests/Feature/ContactFormMailTest.php`, `.env.example`, `docs/historico.md`
+- Decisão: os e-mails gerados pelos formulários do site passam a ter
+  destinatário explícito em `config('mail.contact.address')`
+  (`MAIL_CONTACT_ADDRESS`, padrão `fale@ubatubanorthshore.com.br`), em vez de
+  usar `MAIL_FROM_ADDRESS` como destino. O formulário de contato envia para esse
+  endereço com `replyTo` do visitante; as notificações de nova reserva e de
+  reserva confirmada recebem cópia (`cc`) nesse endereço, mantendo a notificação
+  em banco para os admins. O modal de suporte continua indo para
+  `DESENVOLVEDOR_EMAIL`. Foi adicionado o mailer `mailtrap` em
+  `config/mail.php`, lendo `MAILTRAP_*` e usando `MAILTRAP_API_KEY` como senha
+  quando `MAILTRAP_PASSWORD` estiver vazio.
+- Impacto/validação: `ContactFormMailTest` (2 testes, 3 asserções) garante o
+  destinatário e o honeypot; suíte com 33 testes passando (apenas o
+  `ExampleTest` da home segue falhando por `Config` nulo no banco de testes).
+  Observação: o campo `config.email` da produção estava com o domínio
+  `ubatubanothshore.com.br` (sem o "r"), que não existe; o valor foi corrigido
+  para `fale@ubatubanorthshore.com.br`.
+
 ### 2026-12-05 - Deploy no Coolify e correção do 500/526
 
 - Tipo: chore/fix
