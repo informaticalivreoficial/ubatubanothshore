@@ -178,14 +178,14 @@ class Property extends Model
         static::deleting(function ($property) {
             // Deleta imagens físicas e registros relacionados
             foreach ($property->images as $image) {
-                if ($image->path && Storage::disk('public')->exists($image->path)) {
-                    Storage::disk('public')->delete($image->path);
+                if ($image->path && Storage::disk()->exists($image->path)) {
+                    Storage::disk()->delete($image->path);
                 }
                 $image->delete();
             }
 
             // Deleta a pasta inteira do imóvel no storage
-            Storage::disk('public')->deleteDirectory("properties/{$property->id}");
+            Storage::disk()->deleteDirectory("properties/{$property->id}");
         });
     }
 
@@ -320,7 +320,13 @@ class Property extends Model
             return asset('theme/images/image.jpg');
         }
 
-        return Storage::url(Cropper::thumb($cover['path'], 1366, 768));
+        $thumb = Cropper::thumb($cover['path'], 1366, 768);
+
+        if ($thumb === '') {
+            return asset('theme/images/image.jpg');
+        }
+
+        return Storage::url($thumb);
     }
 
     public function nocover()

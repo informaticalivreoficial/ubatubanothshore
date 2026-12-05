@@ -221,6 +221,8 @@ painel aprova/reprova. Avaliações aprovadas aparecem no site.
 - Feedback com eventos `swal:success`, `swal:warning`, `swal:confirm` e
   `WithToastr`; confirmação de exclusão via `swal:confirm`.
 - Imagens sempre em webp com Intervention; marca d'água configurável.
+- Storage usa o disco padrão (`FILESYSTEM_DISK`), hoje o R2; uploads, exclusões,
+  miniaturas e marca d'água passam por `Storage::disk()` e não pelo disco local.
 - CEP preenchido via ViaCEP no `updatedZipcode`.
 - Configuração singleton (`Config`) para dados do site.
 - Automações via scheduler em `routes/console.php` (expiração, limpeza, sitemap).
@@ -266,6 +268,37 @@ Formato sugerido:
 - Decisão: ...
 - Impacto/validação: ...
 ```
+
+### 2026-12-04 - Migração de imagens para o R2
+
+- Tipo: fix/chore
+- Arquivos: `app/Support/Cropper.php`, `app/Models/Property.php`,
+  `app/Models/Post.php`, `app/Models/Slide.php`,
+  `app/Livewire/Dashboard/Properties/Properties.php`,
+  `app/Livewire/Dashboard/Properties/PropertyForm.php`,
+  `app/Livewire/Dashboard/Posts/PostForm.php`,
+  `app/Livewire/Dashboard/Slides/SlideForm.php`,
+  `app/Livewire/Dashboard/Slides/Slides.php`,
+  `app/Livewire/Dashboard/Users/Form.php`,
+  `app/Livewire/Dashboard/Settings.php`, `app/Providers/AppServiceProvider.php`,
+  `.env.example`, `docs/historico.md`
+- Decisão: padronizar todo o armazenamento no disco padrão
+  (`FILESYSTEM_DISK=r2`) em vez do disco `public` local. Uploads, exclusões e
+  verificações de existência passam a usar `Storage::disk()`, e `store()` /
+  `storeAs()` gravam explicitamente no disco padrão. Os uploads temporários do
+  Livewire continuam no disco `local` (necessário para `getRealPath()` no
+  processamento das imagens). O `Cropper` agora lê a imagem original e grava a
+  miniatura no disco padrão (com cache em `cache/`), inclusive quando a origem
+  está no R2. A marca d'água também passou a ler e gravar via disco. Os 82
+  arquivos locais que ainda não existiam no bucket
+  (properties, posts, client e config) foram copiados para o R2 preservando o
+  caminho; a URL pública do bucket inclui o prefixo de `R2_ROOT`.
+- Impacto/validação: home e página do imóvel respondem 200 com imagens,
+  miniaturas e marca d'água apontando para o domínio público do R2; os URLs de
+  capa, galeria e configurações retornam 200 (`image/webp` e `image/jpeg`).
+  `sail test` mantém 31 testes passando; o `ExampleTest` da home segue falhando
+  apenas por ausência de `Config` no banco de testes (falha anterior). Pint
+  executado nos arquivos alterados.
 
 ### 2026-12-04 - Upgrade para Laravel 11
 

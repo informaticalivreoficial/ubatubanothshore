@@ -30,6 +30,8 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
+        config(['livewire.temporary_file_upload.disk' => 'local']);
+
         Schema::defaultStringLength(191);
 
         try {

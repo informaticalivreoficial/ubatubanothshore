@@ -2,60 +2,60 @@
 
 namespace App\Support;
 
-use Intervention\Image\ImageManager;
+use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
+use Throwable;
 
 class Cropper
 {
     public static function thumb(string $uri, int $width, ?int $height = null): string
     {
-        $cachePath  = public_path('storage/cache');
-        $sourcePath = config('filesystems.disks.public.root') . '/' . $uri;
-        $filename   = md5($uri . $width . $height) . '.webp';
-        $cachedFile = $cachePath . '/' . $filename;
+        $disk = Storage::disk();
+        $filename = md5($uri.$width.$height).'.webp';
+        $cachedFile = 'cache/'.$filename;
 
-        // ✅ retorna cache se já existir
-        if (file_exists($cachedFile)) {
-            return 'cache/' . $filename;
+        if ($disk->exists($cachedFile)) {
+            return $cachedFile;
         }
 
-        if (!file_exists($cachePath)) {
-            mkdir($cachePath, 0755, true);
-        }
-
-        if (!file_exists($sourcePath)) {
+        if (! $disk->exists($uri)) {
             return '';
         }
 
-        $manager = new ImageManager(new Driver());
-        $image   = $manager->read($sourcePath);
+        try {
+            $manager = new ImageManager(new Driver);
+            $image = $manager->read($disk->get($uri));
 
-        // ✅ crop centralizado (igual ao Cropper) ou só redimensiona largura
-        if ($height) {
-            $image->cover($width, $height);
-        } else {
-            $image->scale(width: $width);
+            if ($height) {
+                $image->cover($width, $height);
+            } else {
+                $image->scale(width: $width);
+            }
+
+            $disk->put($cachedFile, (string) $image->toWebp(80));
+
+            return $cachedFile;
+        } catch (Throwable) {
+            return '';
         }
-
-        $image->toWebp(80)->save($cachedFile);
-
-        return 'cache/' . $filename;
     }
 
     public static function flush(?string $path = null): void
     {
-        $cachePath = public_path('storage/cache');
+        $disk = Storage::disk();
 
-        if (!empty($path)) {
-            // ✅ limpa apenas as miniaturas da imagem específica
-            $hash = md5($path);
-            foreach (glob($cachePath . '/' . $hash . '*.webp') as $file) {
-                if (is_file($file)) unlink($file);
-            }
-        } else {
-            // ✅ limpa todo o cache
-            foreach (glob($cachePath . '/*.webp') as $file) {
-                if (is_file($file)) unlink($file);
+        if (empty($path)) {
+            $disk->deleteDirectory('cache');
+
+            return;
+        }
+
+        $hash = md5($path);
+
+        foreach ($disk->files('cache') as $file) {
+            if (str_starts_with(basename($file), $hash)) {
+                $disk->delete($file);
             }
         }
     }

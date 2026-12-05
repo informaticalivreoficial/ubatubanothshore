@@ -384,7 +384,7 @@ class PropertyForm extends Component
                     $encoded = $img->toWebp(85);
 
                     // salvar no storage
-                    Storage::disk('public')->put($path, $encoded);
+                    Storage::disk()->put($path, $encoded);
 
                     $maxOrder = PropertyGb::where('property', $this->property->id)->max('order_img') ?? 0;
 
@@ -453,7 +453,7 @@ class PropertyForm extends Component
     {
         $image = PropertyGb::find($id);
         if ($image) {
-            Storage::disk('public')->delete($image->path);
+            Storage::disk()->delete($image->path);
             $image->delete();
             $this->savedImages = collect($this->savedImages)->filter(fn ($img) => $img->id !== $id);
             $this->property->refresh(); // Para garantir que os dados estejam atualizados
@@ -524,19 +524,25 @@ class PropertyForm extends Component
     {
         $image = PropertyGb::find($imageId);
 
-        if ($image->watermarked) {
+        if (! $image || $image->watermark) {
             return;
         }
 
         $config = Config::first();
 
+        $disk = Storage::disk();
+
+        if (! $config || ! $config->watermark || ! $disk->exists($image->path) || ! $disk->exists($config->watermark)) {
+            return;
+        }
+
         $manager = new ImageManager(new Driver);
 
-        $img = $manager->read(storage_path('app/public/'.$image->path));
-        $watermark = $manager->read(storage_path('app/public/'.$config->watermark));
+        $img = $manager->read($disk->get($image->path));
+        $watermark = $manager->read($disk->get($config->watermark));
 
         $img->place($watermark, 'bottom-right', 30, 30);
-        $img->save();
+        $disk->put($image->path, (string) $img->encode());
 
         $image->update([
             'watermark' => true,

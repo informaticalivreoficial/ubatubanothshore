@@ -4,13 +4,12 @@ namespace App\Livewire\Dashboard\Properties;
 
 use App\Models\Config;
 use App\Models\Property;
-use App\Models\PropertyGb;
 use Illuminate\Support\Facades\Storage;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Livewire\Attributes\On;
-use Intervention\Image\ImageManager;
-use Intervention\Image\Drivers\Gd\Driver;
 
 class Properties extends Component
 {
@@ -29,7 +28,7 @@ class Properties extends Component
 
     public string $sortDirection = 'desc';
 
-    #{Url}
+    // {Url}
     public function updatingSearch(): void
     {
         $this->resetPage();
@@ -55,7 +54,7 @@ class Properties extends Component
     public function render()
     {
         $title = 'Lista de Imóveis';
-        $searchableFields = ['title','city','state','reference','type','neighborhood'];
+        $searchableFields = ['title', 'city', 'state', 'reference', 'type', 'neighborhood'];
         $properties = Property::query()
             ->when($this->search, function ($query) use ($searchableFields) {
                 $query->where(function ($q) use ($searchableFields) {
@@ -66,22 +65,23 @@ class Properties extends Component
             })
             ->orderBy($this->sortField, $this->sortDirection)
             ->paginate($this->perPage);
-        return view('livewire.dashboard.properties.properties',[
-            'properties' => $properties
+
+        return view('livewire.dashboard.properties.properties', [
+            'properties' => $properties,
         ])->with('title', $title);
     }
 
     public function toggleStatus($id)
-    {              
+    {
         $property = Property::findOrFail($id);
-        $property->status = !$property->status;        
+        $property->status = ! $property->status;
         $property->save();
     }
 
     public function toggleHighlight(Property $property)
     {
-        $property->highlight = !$property->highlight;
-        $property->save();        
+        $property->highlight = ! $property->highlight;
+        $property->save();
     }
 
     public function setDeleteId($id)
@@ -95,7 +95,7 @@ class Properties extends Component
             'cancelButtonText' => 'Cancelar',
             'confirmEvent' => 'deleteProperty',
             'confirmParams' => [$id],
-        ]);      
+        ]);
     }
 
     #[On('deleteProperty')]
@@ -109,40 +109,42 @@ class Properties extends Component
             'title' => 'Excluído!',
             'text' => 'Imóvel e todas as imagens foram removidas!',
             'timer' => 2000,
-            'showConfirmButton' => false
-        ]);              
-    }    
+            'showConfirmButton' => false,
+        ]);
+    }
 
     public function applyWatermark(Property $property)
-    {      
+    {
 
         $config = Config::first();
 
-        if (!$config || !$config->watermark) {
+        if (! $config || ! $config->watermark) {
             $this->dispatch('swal:error', [
                 'title' => false,
                 'text' => 'Nenhuma marca d’água configurada!',
                 'timer' => 2000,
-                'showConfirmButton' => false
+                'showConfirmButton' => false,
             ]);
+
             return;
         }
 
-        $watermarkPath = storage_path('app/public/' . $config->watermark);
+        $disk = Storage::disk();
 
-        if (!file_exists($watermarkPath)) {
+        if (! $disk->exists($config->watermark)) {
             $this->dispatch('swal:error', [
                 'title' => false,
                 'text' => 'Arquivo de marca d’água não encontrado!',
                 'timer' => 2000,
-                'showConfirmButton' => false
+                'showConfirmButton' => false,
             ]);
+
             return;
         }
 
-        $manager = new ImageManager(new Driver());
+        $manager = new ImageManager(new Driver);
 
-        $watermark = $manager->read($watermarkPath);
+        $watermark = $manager->read($disk->get($config->watermark));
 
         foreach ($property->images as $image) {
 
@@ -150,27 +152,25 @@ class Properties extends Component
                 continue; // pula se já tiver marca
             }
 
-            $imagePath = storage_path('app/public/' . $image->path);
+            if ($disk->exists($image->path)) {
 
-            if (file_exists($imagePath)) {
-
-                $img = $manager->read($imagePath);
+                $img = $manager->read($disk->get($image->path));
                 $img->place($watermark, 'bottom-right', 30, 30);
-                $img->save($imagePath);
+                $disk->put($image->path, (string) $img->encode());
 
                 $image->update([
-                    'watermark' => true
+                    'watermark' => true,
                 ]);
             }
-        }        
+        }
 
         $this->dispatch('swal:success', [
             'title' => false,
             'text' => 'Marca d’água aplicada!',
             'timer' => 2000,
-            'showConfirmButton' => false
-        ]);        
+            'showConfirmButton' => false,
+        ]);
 
         $property->refresh();
-    }    
+    }
 }
