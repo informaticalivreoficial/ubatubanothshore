@@ -32,7 +32,7 @@ class Atendimento extends Mailable
         return new Envelope(
             subject: '✅ Contato via site',
             from: new Address(config('mail.from.address'), config('mail.from.name')), // Remetente
-            to: [new Address(config('mail.contact.address'), config('mail.contact.name'))], // Destinatário
+            to: [new Address(config('mail.from.address'), config('mail.from.name'))], // Destinatário
             replyTo: [
                 new Address($this->data['email'], $this->data['nome']),
             ],

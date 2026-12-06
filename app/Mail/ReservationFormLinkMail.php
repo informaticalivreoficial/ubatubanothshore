@@ -39,7 +39,7 @@ class ReservationFormLinkMail extends Mailable
             from: new Address(config('mail.from.address'), config('mail.from.name')), // Remetente
             to: [new Address($this->reservation['guest_email'], $this->reservation['guest_name'])], // Destinatário
             replyTo: [
-                new Address(config('mail.contact.address'), config('mail.contact.name')),
+                new Address(config('mail.from.address'), config('mail.from.name')),
             ],
             // bcc: config('mail.contact.address'), // Cópia oculta (opcional)
         );
