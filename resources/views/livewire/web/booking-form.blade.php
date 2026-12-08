@@ -1,6 +1,5 @@
 @php
-    $individualPrice = $property->priceForGuests(1);
-    $couplePrice = $property->priceForGuests(2);
+    $startingPrice = $property->startingPriceForGuests(2);
     $maxGuests = $property->capacity + $property->aditional_person;
 @endphp
 
@@ -9,17 +8,15 @@
         <p class="text-xs font-medium uppercase tracking-wide text-gray-500">Diárias a partir de</p>
         <div class="mt-1 flex items-baseline gap-1">
             <span class="text-2xl font-bold text-gray-900">
-                R$ {{ number_format($individualPrice, 0, ',', '.') }}
+                R$ {{ number_format($startingPrice, 0, ',', '.') }}
             </span>
             <span class="text-sm text-gray-500">/ noite</span>
         </div>
 
-        @if($couplePrice > $individualPrice)
-            <p class="mt-1 text-xs text-gray-500">
-                2 hóspedes: R$ {{ number_format($couplePrice, 0, ',', '.') }} / noite
-                <span class="text-gray-400">(total para os dois)</span>
-            </p>
-        @endif
+        <p class="mt-1 text-xs text-gray-500">
+            Diária para 1 ou 2 hóspedes
+            <span class="text-gray-400">(valor único para até 2 hóspedes)</span>
+        </p>
 
         <p class="mt-2 text-xs font-semibold text-blue-700">
             Mínimo de {{ $property->min_nights }} diária(s)
@@ -109,10 +106,9 @@
                                 + {{ $baseNights }} noite(s) na tarifa normal
                             @endif
                         @else
-                            {{ $nights }} noite(s) x
-                            R$ {{ number_format($property->priceForGuests($guests), 2, ',', '.') }}
+                            {{ $nights }} noite(s)
                             <span class="text-xs text-gray-400">
-                                ({{ $guests >= 2 ? 'total para os 2 primeiros hóspedes' : '1 hóspede' }})
+                                (média de R$ {{ number_format($dailyTotal / max(1, $nights), 2, ',', '.') }} por noite, tarifa para até 2 hóspedes)
                             </span>
                         @endif
                     </span>
@@ -125,8 +121,9 @@
                     <div class="flex justify-between gap-4 text-orange-600">
                         <span>
                             {{ $extraGuests }} hóspede(s) extra(s)
-                            x R$ {{ number_format($property->value_aditional, 2, ',', '.') }}
-                            x {{ $nights }} noite(s)
+                            <span class="text-xs text-gray-400">
+                                (média de R$ {{ number_format($extraTotal / max(1, $extraGuests * $nights), 2, ',', '.') }} por hóspede/noite)
+                            </span>
                         </span>
                         <span>
                             R$ {{ number_format($extraTotal, 2, ',', '.') }}

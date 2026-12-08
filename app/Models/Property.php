@@ -21,7 +21,6 @@ class Property extends Model
         'type',
         'expired_at',
         'display_values',
-        'rental_value',
         'rental_value_couple',
         'min_nights',
         'cleaning_fee',
@@ -197,6 +196,11 @@ class Property extends Model
         return $this->hasMany(PropertySeason::class);
     }
 
+    public function monthlyRates()
+    {
+        return $this->hasMany(PropertyMonthlyRate::class);
+    }
+
     public function blockedDates()
     {
         return $this->hasMany(PropertyBlockedDate::class);
@@ -284,6 +288,11 @@ class Property extends Model
     public function priceForGuests($guests = 1)
     {
         return PropertyPricing::baseNightlyRate($this, (int) $guests);
+    }
+
+    public function startingPriceForGuests($guests = 1)
+    {
+        return PropertyPricing::startingNightlyRate($this, (int) $guests);
     }
 
     public function bookingDeadline(): ?Carbon
@@ -392,13 +401,6 @@ class Property extends Model
     public function setStatusAttribute($value)
     {
         $this->attributes['status'] = ($value == '1' ? 1 : 0);
-    }
-
-    public function getFormattedRentalValueAttribute(): ?string
-    {
-        return $this->rental_value !== null
-            ? 'R$ '.number_format($this->rental_value, 0, ',', '.')
-            : null;
     }
 
     public function getFormattedRentalValueCoupleAttribute(): ?string

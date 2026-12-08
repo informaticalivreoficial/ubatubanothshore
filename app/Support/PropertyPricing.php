@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Property;
+use App\Models\PropertyMonthlyRate;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -10,18 +11,70 @@ class PropertyPricing
 {
     public const COUPLE_GUESTS = 2;
 
+    public static function monthlyRates(Property $property): Collection
+    {
+        $rates = $property->relationLoaded('monthlyRates')
+            ? $property->monthlyRates
+            : $property->monthlyRates()->get();
+
+        return $rates->keyBy(fn (PropertyMonthlyRate $rate) => (int) $rate->month);
+    }
+
+    private static function resolveMonthlyBase(?PropertyMonthlyRate $rate, Property $property): float
+    {
+        return (float) ($rate?->rental_value_couple ?: $property->rental_value_couple ?: 0);
+    }
+
     public static function baseNightlyRate(Property $property, int $guests = 1): float
     {
-        if (max(1, $guests) >= self::COUPLE_GUESTS) {
-            return (float) ($property->rental_value_couple ?: $property->rental_value ?: 0);
+        return self::resolveMonthlyBase(null, $property);
+    }
+
+    public static function monthlyBaseRate(Property $property, Carbon $date, int $guests = 1, ?Collection $monthlyRates = null): float
+    {
+        $monthlyRates ??= self::monthlyRates($property);
+        $rate = $monthlyRates->get((int) $date->month);
+
+        return self::resolveMonthlyBase($rate, $property);
+    }
+
+    public static function startingNightlyRate(Property $property, int $guests = 1): float
+    {
+        $rates = self::monthlyRates($property);
+
+        if ($rates->isEmpty()) {
+            return self::baseNightlyRate($property, $guests);
         }
 
-        return (float) ($property->rental_value ?: 0);
+        $values = $rates
+            ->map(fn (PropertyMonthlyRate $rate) => self::resolveMonthlyBase($rate, $property))
+            ->filter(fn ($value) => $value > 0);
+
+        $default = self::baseNightlyRate($property, $guests);
+
+        if ($default > 0) {
+            $values->push($default);
+        }
+
+        return $values->isNotEmpty() ? (float) $values->min() : 0.0;
     }
 
     public static function extraGuests(Property $property, int $guests): int
     {
         return max(0, $guests - self::COUPLE_GUESTS);
+    }
+
+    private static function resolveMonthlyExtra(?PropertyMonthlyRate $rate, Property $property): float
+    {
+        return (float) ($rate?->value_aditional ?: $property->value_aditional ?: 0);
+    }
+
+    public static function monthlyExtraRate(Property $property, Carbon $date, ?Collection $monthlyRates = null): float
+    {
+        $monthlyRates ??= self::monthlyRates($property);
+        $rate = $monthlyRates->get((int) $date->month);
+
+        return self::resolveMonthlyExtra($rate, $property);
     }
 
     public static function seasonalRate(Property $property, Carbon $date, ?Collection $seasons = null): ?float
@@ -44,7 +97,7 @@ class PropertyPricing
         $date = $date instanceof Carbon ? $date->copy() : Carbon::parse($date);
 
         return self::seasonalRate($property, $date, $seasons)
-            ?? self::baseNightlyRate($property, $guests);
+            ?? self::monthlyBaseRate($property, $date, $guests);
     }
 
     public static function quote(Property $property, $checkIn, $checkOut, int $guests = 1): array
@@ -64,7 +117,10 @@ class PropertyPricing
             ->where('end_date', '>=', $checkIn->toDateString())
             ->get();
 
+        $monthlyRates = self::monthlyRates($property);
+
         $dailyTotal = 0.0;
+        $extraRateTotal = 0.0;
         $seasonApplied = false;
         $seasonNights = 0;
         $baseNights = 0;
@@ -79,14 +135,16 @@ class PropertyPricing
                 $dailyTotal += $seasonalRate;
             } else {
                 $baseNights++;
-                $dailyTotal += self::baseNightlyRate($property, $guests);
+                $dailyTotal += self::monthlyBaseRate($property, $current, $guests, $monthlyRates);
             }
+
+            $extraRateTotal += self::monthlyExtraRate($property, $current, $monthlyRates);
 
             $current->addDay();
         }
 
         $extraGuests = self::extraGuests($property, $guests);
-        $extraTotal = $extraGuests * (float) ($property->value_aditional ?? 0) * $nights;
+        $extraTotal = $extraGuests * $extraRateTotal;
         $cleaningFee = (float) ($property->cleaning_fee ?? 0);
         $iptuFee = (float) ($property->iptu_fee ?? 0);
 

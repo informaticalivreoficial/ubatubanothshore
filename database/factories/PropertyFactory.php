@@ -24,7 +24,6 @@ class PropertyFactory extends Factory
             // 'owner' => User::factory(),
             'reference' => Str::random(4),
             'display_values' => $this->faker->boolean(),
-            'rental_value' => $this->faker->numberBetween($min = 1500, $max = 6000),
             'rental_value_couple' => $this->faker->numberBetween($min = 2000, $max = 8000),
             'cleaning_fee' => $this->faker->numberBetween($min = 100, $max = 500),
             'iptu_fee' => $this->faker->numberBetween($min = 50, $max = 300),

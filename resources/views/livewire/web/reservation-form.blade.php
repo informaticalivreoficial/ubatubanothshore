@@ -296,16 +296,15 @@
                     </div>
                     @php
                         $hospede_extra = \App\Support\PropertyPricing::extraGuests($reservation->property, $reservation->guests);
+                        $valor_extra = max(0, $reservation->total_value - $reservation->daily_total - $reservation->cleaning_fee - ($reservation->iptu_fee ?? 0));
                     @endphp
                     @if($hospede_extra > 0)
                         <div class="flex justify-between">
                             <span>
                                 {{ $hospede_extra }} hóspede(s) extra(s)
-                                x R$ {{ number_format($reservation->property->value_aditional, 2, ',', '.') }}
-                                x {{ $reservation->nights }} noite(s)
                             </span>
                             <span class="font-medium text-gray-800">
-                                R$ {{ number_format($hospede_extra * ($reservation->property->value_aditional * $reservation->nights), 2, ',', '.') }}
+                                R$ {{ number_format($valor_extra, 2, ',', '.') }}
                             </span>
                         </div>
                     @endif

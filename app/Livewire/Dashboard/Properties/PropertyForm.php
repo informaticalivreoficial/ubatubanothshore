@@ -33,8 +33,6 @@ class PropertyForm extends Component
 
     public $type;
 
-    public $rental_value;
-
     public $rental_value_couple;
 
     public $construction_year;
@@ -48,6 +46,8 @@ class PropertyForm extends Component
     public $aditional_person;
 
     public $value_aditional;
+
+    public array $monthly_rates = [];
 
     public $reference;
 
@@ -287,6 +287,8 @@ class PropertyForm extends Component
 
     public function mount(Property $property)
     {
+        $this->monthly_rates = $this->emptyMonthlyRates();
+
         if ($property->exists) {
             $this->property = $property;
 
@@ -309,6 +311,13 @@ class PropertyForm extends Component
             $this->metatags = is_string($property->metatags)
                 ? explode(',', $property->metatags)
                 : [];
+
+            foreach ($property->monthlyRates()->get() as $rate) {
+                $this->monthly_rates[(int) $rate->month] = [
+                    'rental_value_couple' => $rate->rental_value_couple,
+                    'value_aditional' => $rate->value_aditional,
+                ];
+            }
         } else {
             $this->property = new Property;
         }
@@ -323,7 +332,9 @@ class PropertyForm extends Component
             // Validação principal
             $validated = $this->validate((new StoreUpdatePropertyRequest)->rules());
 
-            $validated['rental_value'] = $this->normalizeMoney($this->rental_value);
+            $monthlyRates = $this->normalizeMonthlyRates();
+            unset($validated['monthly_rates']);
+
             $validated['rental_value_couple'] = $this->normalizeMoney($this->rental_value_couple);
             $validated['value_aditional'] = $this->normalizeMoney($this->value_aditional);
             $validated['cleaning_fee'] = $this->normalizeMoney($this->cleaning_fee);
@@ -342,6 +353,8 @@ class PropertyForm extends Component
                 // Atualizar
 
                 $this->property->update($validated);
+
+                $this->syncMonthlyRates($monthlyRates);
 
                 // Validação das imagens
                 $this->validate([
@@ -409,6 +422,7 @@ class PropertyForm extends Component
             } else {
 
                 $property = Property::create($validated);
+                $this->syncMonthlyRates($monthlyRates, $property);
                 $this->reset('images');
 
                 $this->dispatch('swal:success', [
@@ -439,6 +453,79 @@ class PropertyForm extends Component
         }
 
         return (float) $value;
+    }
+
+    private function normalizeOptionalMoney($value): ?float
+    {
+        $value = preg_replace('/[^\d,.-]/', '', (string) $value);
+
+        if ($value === '') {
+            return null;
+        }
+
+        if (str_contains($value, ',')) {
+            $value = str_replace(['.', ','], ['', '.'], $value);
+        }
+
+        return (float) $value;
+    }
+
+    private function emptyMonthlyRates(): array
+    {
+        $rates = [];
+
+        for ($month = 1; $month <= 12; $month++) {
+            $rates[$month] = [
+                'rental_value_couple' => null,
+                'value_aditional' => null,
+            ];
+        }
+
+        return $rates;
+    }
+
+    private function normalizeMonthlyRates(): array
+    {
+        $rates = [];
+
+        foreach ($this->monthly_rates as $month => $row) {
+            $month = (int) $month;
+
+            if ($month < 1 || $month > 12) {
+                continue;
+            }
+
+            $rates[$month] = [
+                'rental_value_couple' => $this->normalizeOptionalMoney($row['rental_value_couple'] ?? null),
+                'value_aditional' => $this->normalizeOptionalMoney($row['value_aditional'] ?? null),
+            ];
+        }
+
+        return $rates;
+    }
+
+    private function syncMonthlyRates(array $rates, ?Property $property = null): void
+    {
+        $property ??= $this->property;
+
+        foreach ($rates as $month => $row) {
+            $hasValue = $row['rental_value_couple'] !== null
+                || $row['value_aditional'] !== null;
+
+            if (! $hasValue) {
+                $property->monthlyRates()->where('month', $month)->delete();
+
+                continue;
+            }
+
+            $property->monthlyRates()->updateOrCreate(
+                ['month' => $month],
+                [
+                    'rental_value_couple' => $row['rental_value_couple'],
+                    'value_aditional' => $row['value_aditional'],
+                ]
+            );
+        }
     }
 
     // Remover imagem temporária

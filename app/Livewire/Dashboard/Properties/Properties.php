@@ -56,6 +56,7 @@ class Properties extends Component
         $title = 'Lista de Imóveis';
         $searchableFields = ['title', 'city', 'state', 'reference', 'type', 'neighborhood'];
         $properties = Property::query()
+            ->with('monthlyRates')
             ->when($this->search, function ($query) use ($searchableFields) {
                 $query->where(function ($q) use ($searchableFields) {
                     foreach ($searchableFields as $field) {

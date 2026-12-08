@@ -34,11 +34,13 @@ class StoreUpdatePropertyRequest extends FormRequest
 
             // Pricing and Values
             'display_values' => 'nullable|boolean',
-            'rental_value' => 'nullable|numeric',
             'rental_value_couple' => 'nullable|numeric',
             'cleaning_fee' => 'nullable|numeric',
             'iptu_fee' => 'nullable|numeric',
             'value_aditional' => 'nullable|numeric',
+            'monthly_rates' => 'nullable|array',
+            'monthly_rates.*.rental_value_couple' => 'nullable|numeric',
+            'monthly_rates.*.value_aditional' => 'nullable|numeric',
 
             // Basic Info
             'reference' => 'nullable|string|max:255',

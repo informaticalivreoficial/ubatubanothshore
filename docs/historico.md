@@ -4,7 +4,7 @@ Documento vivo do projeto: visão geral, linha do tempo, arquitetura, regras de
 negócio, decisões, riscos e diário de mudanças. Serve de contexto para pessoas e
 agentes. Atualize a cada mudança relevante.
 
-Última atualização: 2026-12-05.
+Última atualização: 2026-12-08.
 
 ## 1. Visão geral
 
@@ -83,9 +83,10 @@ agendamento foi movido para `routes/console.php`.
 
 - Identificação: `id` (unsigned int), `title`, `slug`, `reference`, `status`,
   `highlight`, `category`, `type`, `publication_type`.
-- Preço: `rental_value` (individual), `rental_value_couple` (casal),
-  `min_nights`, `cleaning_fee`, `iptu_fee`, `aditional_person`,
-  `value_aditional`, `display_values`.
+- Preço: `rental_value_couple` (diária para 1 ou 2 hóspedes), `min_nights`,
+  `cleaning_fee`, `iptu_fee`, `aditional_person`, `value_aditional`,
+  `display_values`. A coluna legada `rental_value` permanece no schema, mas não
+  é mais editada nem usada no cálculo.
 - Capacidade/estrutura: `capacity`, `dormitories`, `suites`, `bathrooms`,
   `rooms`, `garage`, `covered_garage`, áreas e ano.
 - Endereço: `zipcode`, `street`, `number`, `complement`, `neighborhood`,
@@ -94,10 +95,11 @@ agendamento foi movido para `routes/console.php`.
   `churrasqueira`, `vista_para_mar`, etc.).
 - SEO/experiência: `headline`, `metatags`, `google_map`, `youtube_video`,
   `caption_img_cover`, `experience`, `expired_at`, `views`.
-- Relações: `seasons`, `blockedDates`, `reservations`, `images`, `reviews`.
+- Relações: `seasons`, `monthlyRates`, `blockedDates`, `reservations`, `images`,
+  `reviews`.
 - Comportamentos: slug automático, normalização de status/valores, exclusão de
   imagens físicas no delete, `isAvailable`, `calculatePrice`, `priceForGuests`,
-  `cover/nocover`, `getStarsAttribute`.
+  `startingPriceForGuests`, `cover/nocover`, `getStarsAttribute`.
 
 ### PropertySeason (`property_seasons`)
 
@@ -110,6 +112,14 @@ A validação é centralizada em `Property::seasonPeriodConflict()`.
 ### PropertyBlockedDate (`property_blocked_dates`)
 
 Bloqueio manual por data e motivo; único por `property_id` + `date`.
+
+### PropertyMonthlyRate (`property_monthly_rates`)
+
+Valores por mês recorrente (1–12) para `rental_value_couple` (diária para 1 ou
+2 hóspedes) e `value_aditional` (extra), únicos por `property_id` + `month`.
+Campos nulos caem no valor padrão do imóvel. A temporada continua tendo
+precedência sobre o valor do mês. O extra é cobrado por noite, conforme o mês
+de cada noite.
 
 ### PropertyReservation (`property_reservations`)
 
@@ -193,12 +203,14 @@ painel aprova/reprova. Avaliações aprovadas aparecem no site.
 ## 7. Regras de negócio
 
 1. **Diária**: se a data está em uma temporada, vale `PropertySeason.price_per_day`;
-   caso contrário, `rental_value` para 1 hóspede e `rental_value_couple` para
-   2 ou mais (fallback para `rental_value` quando o valor de casal for nulo).
+   caso contrário, vale o `rental_value_couple` do mês da data em
+   `property_monthly_rates`; quando o mês não tem valor, cai no padrão do imóvel
+   (`rental_value_couple`). A diária de casal vale para 1 ou 2 hóspedes.
 2. **Noites**: `check_in` até `check_out` menos um dia; check-out não conta como
    noite.
 3. **Hóspedes extras**:
-   `max(0, guests - 2) × value_aditional × nights`.
+   `max(0, guests - 2) × valor_extra_da_noite`, somando o `value_aditional` do
+   mês de cada noite (ou o padrão do imóvel quando o mês não tem valor).
    `capacity + aditional_person` continua limitando o total de hóspedes no site.
 4. **Total**: diárias + hóspedes extras + `cleaning_fee` + `iptu_fee`.
 5. **Mínimo de noites**: `min_nights` precisa ser respeitado em todos os fluxos.
@@ -268,6 +280,68 @@ Formato sugerido:
 - Decisão: ...
 - Impacto/validação: ...
 ```
+
+### 2026-12-08 - Valor individual removido; casal vira base
+
+- Tipo: refactor/feature
+- Arquivos: `app/Support/PropertyPricing.php`, `app/Models/Property.php`,
+  `app/Models/PropertyMonthlyRate.php`,
+  `app/Http/Requests/Admin/StoreUpdatePropertyRequest.php`,
+  `app/Livewire/Dashboard/Properties/PropertyForm.php`,
+  `resources/views/livewire/dashboard/properties/property-form.blade.php`,
+  `resources/views/livewire/dashboard/properties/properties.blade.php`,
+  `resources/views/livewire/web/booking-form.blade.php`,
+  `database/migrations/2026_12_08_000001_create_property_monthly_rates_table.php`,
+  `database/migrations/2026_12_08_000002_backfill_property_couple_rate.php`,
+  `database/factories/PropertyFactory.php`,
+  `database/factories/PropertyMonthlyRateFactory.php`,
+  `tests/Feature/PropertyPricingTest.php`, `tests/Feature/PropertyFormTest.php`,
+  `tests/Feature/BookingFormTest.php`, `docs/historico.md`
+- Decisão: remover o valor individual da interface e do cálculo. A diária de
+  casal (`rental_value_couple`) passa a valer para 1 ou 2 hóspedes, tanto no
+  padrão do imóvel quanto na tabela mensal. A tabela "Valores por mês" fica
+  apenas com casal e extra. A migration de backfill copia `rental_value` para
+  `rental_value_couple` quando o casal está nulo, preservando imóveis antigos;
+  a coluna `properties.rental_value` permanece no schema como legado, mas não é
+  mais editada nem usada. O site e a listagem do painel passam a exibir uma
+  única diária "para 1 ou 2 hóspedes".
+- Impacto/validação: `PropertyPricingTest` (15 testes), `PropertyFormTest` (2),
+  `BookingFormTest` (9) e `PropertyAvailabilityTest` (6) passando; suíte total
+  com 41 testes passando e apenas o `ExampleTest` da home falhando por `Config`
+  nulo no banco de testes (falha anterior). Migration aplicada, `view:cache` e
+  Pint executados.
+
+### 2026-12-08 - Valores individual, casal e extra por mês
+
+- Tipo: feature
+- Arquivos: `database/migrations/2026_12_08_000001_create_property_monthly_rates_table.php`,
+  `app/Models/PropertyMonthlyRate.php`, `app/Models/Property.php`,
+  `app/Support/PropertyPricing.php`,
+  `app/Http/Requests/Admin/StoreUpdatePropertyRequest.php`,
+  `app/Livewire/Dashboard/Properties/PropertyForm.php`,
+  `resources/views/livewire/dashboard/properties/property-form.blade.php`,
+  `resources/views/livewire/dashboard/properties/partials/money-input.blade.php`,
+  `resources/views/livewire/web/booking-form.blade.php`,
+  `resources/views/livewire/web/checkout-page.blade.php`,
+  `resources/views/livewire/web/reservation-form.blade.php`,
+  `database/factories/PropertyMonthlyRateFactory.php`,
+  `tests/Feature/PropertyPricingTest.php`, `tests/Feature/PropertyFormTest.php`,
+  `docs/historico.md`
+- Decisão: criar `property_monthly_rates` (mês 1–12, recorrente) para
+  `rental_value`, `rental_value_couple` e `value_aditional`. As colunas atuais
+  do imóvel viram o valor padrão/fallback. A precedência por noite é temporada >
+  valor do mês > padrão do imóvel. O extra é somado por noite, conforme o mês de
+  cada noite. Limpeza, IPTU e temporada permanecem como estavam. No painel, a
+  aba Dados ganhou a tabela "Valores por mês" com máscara de dinheiro
+  reutilizável; no site, "diárias a partir de" usa o menor valor entre
+  meses/padrão e o resumo mostra a média por noite.
+- Impacto/validação: `PropertyPricingTest` com 16 testes e 50 asserções (mês
+  específico, fallback, temporada vencendo o mês, extra cruzando meses e preço
+  inicial) e `PropertyFormTest` (2 testes) cobrindo a persistência e a limpeza
+  dos valores mensais. `BookingFormTest` + `PropertyAvailabilityTest`
+  (15 testes) continuam passando; suíte total com 42 testes passando e apenas o
+  `ExampleTest` da home falhando por `Config` nulo no banco de testes (falha
+  anterior). Migration aplicada, `view:cache` e Pint executados.
 
 ### 2026-12-05 - Destinatário dos e-mails dos formulários e mailer Mailtrap
 

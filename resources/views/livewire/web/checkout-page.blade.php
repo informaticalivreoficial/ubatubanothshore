@@ -238,8 +238,9 @@
                                 <div class="flex justify-between mb-2 text-orange-600">
                                     <span class="text-sm">
                                         {{ $extraGuests }} hóspede(s) extra(s)
-                                        x R$ {{ number_format($property->value_aditional, 2, ',', '.') }}
-                                        x {{ $nights }} noite(s)
+                                        <span class="text-xs text-gray-400">
+                                            (média de R$ {{ number_format($extraTotal / max(1, $extraGuests * $nights), 2, ',', '.') }} por hóspede/noite)
+                                        </span>
                                     </span>
                                     <span class="text-sm">
                                         R$ {{ number_format($extraTotal, 2, ',', '.') }}

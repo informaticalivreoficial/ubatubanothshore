@@ -33,7 +33,6 @@ class BookingFormTest extends TestCase
         return Property::factory()->create(array_merge([
             'status' => 1,
             'expired_at' => null,
-            'rental_value' => 1000,
             'rental_value_couple' => 1500,
             'value_aditional' => 200,
             'aditional_person' => 2,
@@ -56,7 +55,7 @@ class BookingFormTest extends TestCase
         $component->assertSet('bookingClosed', false);
         $component->assertSet('dateError', null);
         $component->assertSet('nights', 2);
-        $this->assertEquals(2150, $component->get('total'));
+        $this->assertEquals(3150, $component->get('total'));
     }
 
     public function test_expired_property_blocks_new_bookings(): void
@@ -139,8 +138,8 @@ class BookingFormTest extends TestCase
         $component->assertSet('dateError', null);
         $component->assertSet('nights', 7);
         $component->assertSet('seasonApplied', true);
-        $this->assertEquals(6400, $component->get('dailyTotal'));
-        $this->assertEquals(6550, $component->get('total'));
+        $this->assertEquals(8400, $component->get('dailyTotal'));
+        $this->assertEquals(8550, $component->get('total'));
     }
 
     public function test_booking_that_does_not_include_the_whole_season_is_rejected(): void
@@ -175,6 +174,6 @@ class BookingFormTest extends TestCase
         $component->assertSet('dateError', null);
         $component->assertSet('nights', 3);
         $component->assertSet('seasonApplied', false);
-        $this->assertEquals(3150, $component->get('total'));
+        $this->assertEquals(4650, $component->get('total'));
     }
 }

@@ -165,40 +165,6 @@
                                 </div>
                             </div>
 
-                            {{-- Campo: Valor da Locação Individual --}}
-                            <div class="col-12 col-md-3 col-lg-3"> 
-                                <div class="form-group"
-                                    x-data="{
-                                        display: '',
-                                        init() {
-                                            let v = '{{ $rental_value ?? '' }}';
-                                            if (v) this.display = this.toDisplay(parseFloat(v));
-                                        },
-                                        toDisplay(num) {
-                                            if (isNaN(num)) return '';
-                                            return num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                                        },
-                                        onInput(e) {
-                                            let raw = e.target.value.replace(/\D/g, '');
-                                            if (!raw) { this.display = ''; this.$wire.set('rental_value', null); return; }
-                                            let num = parseInt(raw, 10) / 100;
-                                            this.display = this.toDisplay(num);
-                                            this.$wire.set('rental_value', num.toFixed(2));
-                                        }
-                                    }"
-                                >
-                                    <label class="labelforms text-muted"><b>Valor Individual (1 hóspede)</b></label>
-                                    <input
-                                        type="text"
-                                        class="form-control"
-                                        :value="display"
-                                        @input="onInput($event)"
-                                        placeholder="Ex: 1.200,50"
-                                        inputmode="numeric"
-                                    />
-                                </div>
-                            </div>
-
                             {{-- Campo: Valor da Locação para Casal --}}
                             <div class="col-12 col-md-3 col-lg-3">
                                 <div class="form-group"
@@ -221,7 +187,7 @@
                                         }
                                     }"
                                 >
-                                    <label class="labelforms text-muted"><b>Valor para 2 Hóspedes ou casal</b></label>
+                                    <label class="labelforms text-muted"><b>Valor (casal)</b></label>
                                     <input
                                         type="text"
                                         class="form-control"
@@ -255,7 +221,7 @@
                                         }
                                     }"
                                 >
-                                    <label class="labelforms text-muted"><b>Valor Hóspede Extra (a partir do 3º)</b></label>
+                                    <label class="labelforms text-muted"><b>Valor Hóspede Extra</b></label>
                                     <input
                                         type="text"
                                         class="form-control"
@@ -334,6 +300,59 @@
                                     />
                                 </div>
                             </div>
+                        </div>
+
+                        @php
+                            $monthNames = [
+                                1 => 'Janeiro',
+                                2 => 'Fevereiro',
+                                3 => 'Março',
+                                4 => 'Abril',
+                                5 => 'Maio',
+                                6 => 'Junho',
+                                7 => 'Julho',
+                                8 => 'Agosto',
+                                9 => 'Setembro',
+                                10 => 'Outubro',
+                                11 => 'Novembro',
+                                12 => 'Dezembro',
+                            ];
+                        @endphp
+
+                        <hr class="my-4 border-gray-300">
+                        <div class="mb-2">
+                            <h5 class="mb-1"><b>Valores por mês</b></h5>
+                            <p class="text-muted mb-0 small">Preencha apenas os meses com valor diferente do padrão. Campos vazios usam os valores padrão do imóvel.</p>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered align-middle mb-0">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th style="width: 22%">Mês</th>
+                                        <th>Diária casal</th>
+                                        <th>Hóspede extra</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($monthly_rates as $month => $rate)
+                                        <tr wire:key="monthly-rate-{{ $month }}">
+                                            <td class="font-weight-bold">{{ $monthNames[$month] ?? $month }}</td>
+                                            <td>
+                                                @include('livewire.dashboard.properties.partials.money-input', [
+                                                    'model' => "monthly_rates.$month.rental_value_couple",
+                                                    'value' => $rate['rental_value_couple'],
+                                                ])
+                                            </td>
+                                            <td>
+                                                @include('livewire.dashboard.properties.partials.money-input', [
+                                                    'model' => "monthly_rates.$month.value_aditional",
+                                                    'value' => $rate['value_aditional'],
+                                                ])
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
                         </div>
 
                         <hr class="my-4 border-gray-300">

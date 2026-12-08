@@ -51,10 +51,11 @@
                                 <div class="py-3 px-3">
                                     <div class="row">
                                         <div class="col-12 text-center mb-2">
-                                            @if($property->formatted_rental_value || $property->formatted_rental_value_couple)
-                                                <span>1 hóspede {{ $property->formatted_rental_value ?? '-----' }}</span>
-                                                <span class="mx-1">/</span>
-                                                <span>2 hóspedes {{ $property->formatted_rental_value_couple ?? '-----' }}</span>
+                                            @php
+                                                $couplePrice = $property->startingPriceForGuests(2);
+                                            @endphp
+                                            @if($couplePrice)
+                                                <span>Até 2 hóspedes R$ {{ number_format($couplePrice, 0, ',', '.') }}</span>
                                             @else
                                                 -----
                                             @endif
