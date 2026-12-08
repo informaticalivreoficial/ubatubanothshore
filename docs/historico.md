@@ -281,6 +281,35 @@ Formato sugerido:
 - Impacto/validação: ...
 ```
 
+### 2026-12-08 - Incidente em produção: migrations pendentes e cron bloqueado pelo UFW
+
+- Tipo: fix/chore (infra)
+- Arquivos: infra (app Coolify `xdoimiwywq9tnk47drthqnvq`, firewall do VPS),
+  `docs/historico.md`
+- Decisão/diagnóstico:
+  - **500 no gerenciamento de imóveis**: as migrations `2026_10_25_000001`,
+    `2026_10_25_000002`, `2026_12_08_000001` e `2026_12_08_000002` estavam
+    pendentes em produção. O container roda com `RAILPACK_SKIP_MIGRATIONS=true`,
+    então o `start-container.sh` não executa `php artisan migrate` no deploy. As
+    colunas de outubro já existiam (aplicadas fora do controle), o que fazia o
+    `migrate` falhar com `Duplicate column name 'rental_value_couple'` e levava
+    ao `Base table ... property_monthly_rates doesn't exist` na listagem. As duas
+    migrations de outubro foram registradas em `migrations` e as de dezembro
+    foram aplicadas (`property_monthly_rates` + backfill casal).
+  - **Cron**: o kernel registrava `[UFW LIMIT BLOCK] SRC=10.0.1.22 DST=10.0.0.1
+    DPT=16376` às 10:00 UTC. O container do Coolify abre várias conexões SSH ao
+    host quando todas as tarefas agendadas disparam no mesmo minuto; o UFW tem
+    `LIMIT IN` na 16376 e bloqueia as últimas. A tarefa deste projeto, que roda
+    por último, falhava com `ssh: connect to host host.docker.internal port
+    16376: Connection refused`. Foi inserida uma regra `allow from 10.0.1.0/24
+    to any port 16376` antes da regra de LIMIT.
+- Impacto/validação: `migrate:status` sem pendências; `Property::with(
+  'monthlyRates')` carregando os 11 imóveis; home e `/up` respondendo 200 e
+  `/admin` 302; rajada de 10 conexões do container do Coolify ao host sem
+  bloqueio do UFW.
+- Pendência: `RAILPACK_SKIP_MIGRATIONS` continua `true`; avaliar habilitar o
+  auto-migrate no Coolify para evitar novo 500 em deploys que tragam migrations.
+
 ### 2026-12-08 - Valor individual removido; casal vira base
 
 - Tipo: refactor/feature
